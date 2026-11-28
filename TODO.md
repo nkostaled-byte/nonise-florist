@@ -1,6 +1,6 @@
 # Nonise Florist — Website TODO & Status
 
-Last updated: 25 November 2026
+Last updated: 28 November 2026
 
 Legend: `[x]` done · `[ ]` still open
 
@@ -28,7 +28,7 @@ Legend: `[x]` done · `[ ]` still open
 - [x] Dedicated custom bouquets page at `/custom-bouquets`, with design gallery, how-it-works copy and enquiry CTA.
 - [x] Homepage “Custom Bouquets & Hampers” section linking to the custom page and the hamper collection.
 - [x] Dedicated hampers collection at `/collections/hampers` (17 hamper products).
-- [x] Customers can browse different bouquet and hamper designs (91 products + 108 gallery photos).
+- [x] Customers can browse different bouquet and hamper designs (108 products + 108 gallery photos).
 - [ ] Optional: send 3–6 custom-only photos or starting prices if the florist wants examples beyond the existing product photography.
 
 ## 4. Roses — Sizes & Prices
@@ -85,12 +85,24 @@ Legend: `[x]` done · `[ ]` still open
 - [x] Inventory-only accounts are gated by `clients.website_url` and never see the publish control.
 - [x] Storefront columns added to `products`: `slug`, `description`, `whats_included` (`add_product_storefront_columns.sql`).
 - [x] Dashboard product form can set slug, description and what's included.
-- [ ] **Seed the catalogue.** Insert the 91 products into Supabase with their existing slugs copied verbatim from `src/data/noniseData.ts`. Do not derive slugs from names — that breaks every indexed URL.
-- [ ] **Seed script: photo upload + `image_url` in one pass.** For each product, upload `public/assets/nonise/<slug>.webp` to R2 at `clients/nonise-florist/products/<slug>.webp` and set `image_url = <R2_PUBLIC_URL>/clients/nonise-florist/products/<slug>.webp` on the inserted row. Use the R2 S3 API (`@aws-sdk/client-s3`) with R2 credentials rather than `/api/upload`, because that endpoint needs a Supabase login and the Nonise client row has `auth_user_id = NULL`. Deterministic keys (`<slug>.webp`, not a UUID) keep the script re-runnable.
-- [ ] **Storefront reads the API.** `scripts/prerender.ts` should fetch `/api/public/site?clientId=nonise-florist` at build time and generate product pages and `sitemap.xml` from it, falling back to the hardcoded `PRODUCTS` list if the API is empty or unreachable. Product URLs stay `/product/<slug>`.
-- [ ] Replace `select=*` in `GET /api/public/site` with a column allowlist so `cost_price`, `stock_qty`, `low_stock_warning` and `barcode` stop being public.
-- [ ] Serve product images through Cloudflare image transforms (`/cdn-cgi/image/width=640,format=webp/...`) so R2 originals are not shipped at full size; use a 1200x630 JPEG transform for the OG image.
-- [ ] Add a `_headers` file (or Worker rule) giving `/assets/*` a real `Cache-Control`, instead of the default `max-age=0, must-revalidate`.
+- [x] **Seed script: photo upload + `image_url` in one pass.** `scripts/seed-catalogue.ts` reads the 108 products and their existing slugs from `src/data/noniseData.ts` (never deriving slugs from names), uploads `public/assets/nonise/<slug>.webp` to R2 at `clients/nonise-florist/products/<slug>.webp`, and upserts each row with `image_url`. Uses the R2 S3 API (`@aws-sdk/client-s3`) rather than `/api/upload`, because that endpoint needs a Supabase login and the Nonise client row has `auth_user_id = NULL`. Deterministic keys and SKUs (`NF-<slug>`) keep it re-runnable.
+- [x] Seed script dry run validates all 108 products, 10 categories and every photo (`npm run seed -- --dry-run`).
+- [x] Uploaded all 108 product photos to R2 at `clients/nonise-florist/products/<slug>.webp` (bucket `my-grafix-uploads`, public base `https://pub-3299dfeed5bb41b68d8b9e7044128535.r2.dev`); every URL returns 200 `image/webp`.
+- [ ] **Run the seed once against production.** Either paste `scripts/seed-catalogue.sql` into the Supabase SQL editor, or add `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` and the `R2_*` credentials to `.env.local` and run `npm run seed`. The catalogue stays empty on `/api/public/site` until this runs.
+- [x] **Storefront reads the API.** `scripts/sync-site.ts` fetches `/api/public/site?clientId=nonise-florist` before `vite build`, writes `src/data/generatedProducts.ts`, and `PRODUCTS` merges it over the hardcoded rows by slug. Prerendered product pages and `sitemap.xml` therefore follow dashboard edits; an empty or unreachable API falls back to the hardcoded catalogue without failing the build.
+- [x] Replaced `select=*` in `GET /api/public/site` with a column allowlist, so `cost_price`, `stock_qty`, `low_stock_warning` and `barcode` are no longer public.
+- [x] Product images on the Nonise zone are served through Cloudflare image transforms (`/cdn-cgi/image/...`); the OG image uses a 1200x630 JPEG crop. The current R2 public base is a bare `r2.dev`, so transforms are skipped until a custom domain such as `images.noniseflorist.com` is attached to the bucket.
+- [x] Added `public/_headers` giving `/assets/*` a one-week `Cache-Control` with stale-while-revalidate, instead of `max-age=0, must-revalidate`.
+
+## 10. Online Order Tracking (in progress)
+
+- [x] Paid PayFast orders are saved to Supabase from `/api/order-notifications`, idempotently by order reference.
+- [x] Dashboard order statuses now run `paid → processing → ready → out_for_delivery → delivered`, with cancelled/refunded branches.
+- [x] Every actual status change emails the customer and appends a `status_updated_at` timestamp.
+- [x] Public `/track-order` page (reference + email) backed by `GET /api/public/order`; it only returns an order when the email matches.
+- [x] Shipping status and tracking are gated to the Professional plan; lower plans see an upgrade prompt.
+- [ ] Run `mygrafix-dashboard-worker/add_order_shipping_status.sql` in the Supabase SQL editor.
+- [ ] Deploy the updated dashboard worker, dashboard UI and storefront.
 
 ## What Is Still Needed From the Client
 
@@ -102,7 +114,8 @@ Legend: `[x]` done · `[ ]` still open
 
 ## Implementation Notes
 
-- 91 products and 108 gallery photos in total.
+- 108 products and 108 gallery photos in total.
+- `src/data/generatedProducts.ts` is written by `npm run sync-site` (part of `npm run build`); commit the empty fallback, not generated dashboard data.
 - 14 rose-size cart options are generated from the studio price list and are bought from the comparison table.
 - `npm run lint` and `npm run build` pass.
 - Product image filenames match product slugs.

@@ -85,7 +85,7 @@ export const EditorialImage: React.FC<EditorialImageProps> = ({
         className={`img-reveal-frame ${visible ? 'img-reveal-visible' : 'img-reveal-hidden'}`}
       >
         <img
-          src={src}
+          src={imageAttrs.src ?? src}
           srcSet={sizes ? imageAttrs.srcSet : undefined}
           sizes={sizes}
           width={imageAttrs.width}

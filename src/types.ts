@@ -6,6 +6,7 @@ export type PageView =
   | 'about'
   | 'contact'
   | 'checkout'
+  | 'track-order'
   | 'landing';
 
 export type SpecialtyKey =

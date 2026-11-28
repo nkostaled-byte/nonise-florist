@@ -6,6 +6,7 @@ import {
   Product,
   SpecialtyKey,
 } from '../types';
+import { GENERATED_PRODUCTS } from './generatedProducts';
 
 export const BUSINESS_INFO = {
   name: 'Nonise Florist',
@@ -671,7 +672,24 @@ if (
   throw new Error('Rose price table is missing a cart product');
 }
 
-export const PRODUCTS: Product[] = [...SIGNATURE_PRODUCTS, ...CATALOGUE_PRODUCTS];
+const BASE_PRODUCTS: Product[] = [...SIGNATURE_PRODUCTS, ...CATALOGUE_PRODUCTS];
+
+// Dashboard edits override the hardcoded row by slug; products added in the
+// dashboard are appended. generatedProducts.ts is empty unless the pre-build
+// sync reached the public API.
+function mergeGeneratedProducts(
+  base: Product[],
+  generated: Array<Partial<Product> & { slug: string }>
+): Product[] {
+  const bySlug = new Map(base.map((product) => [product.slug, product]));
+  for (const product of generated) {
+    const existing = bySlug.get(product.slug);
+    bySlug.set(product.slug, existing ? { ...existing, ...product } : (product as Product));
+  }
+  return [...bySlug.values()];
+}
+
+export const PRODUCTS: Product[] = mergeGeneratedProducts(BASE_PRODUCTS, GENERATED_PRODUCTS);
 
 // Every product that can sit in a bag, including the rose-size price table.
 export const SELLABLE_PRODUCTS: Product[] = [...PRODUCTS, ...ROSE_SIZE_PRODUCTS];

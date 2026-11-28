@@ -157,22 +157,53 @@ export const IMAGE_META: Record<string, ImageMeta> = {
 export interface ResponsiveImageAttrs {
   width?: number;
   height?: number;
+  src?: string;
   srcSet?: string;
+}
+
+// Cloudflare image transforms only fetch origins on the same zone, so remote
+// hosts outside noniseflorist.com (e.g. a bare r2.dev URL) are left untouched.
+function isTransformable(src: string): boolean {
+  if (!/^https?:\/\//i.test(src)) return false;
+  try {
+    const host = new URL(src).hostname;
+    return host === 'noniseflorist.com' || host.endsWith('.noniseflorist.com');
+  } catch {
+    return false;
+  }
+}
+
+export function cdnImage(src: string, width: number, format = 'webp'): string {
+  if (!isTransformable(src)) return src;
+  return `/cdn-cgi/image/width=${width},format=${format}/${src}`;
+}
+
+/** 1200x630 JPEG for social scrapers, which handle JPEG more reliably than WebP. */
+export function cdnOgImage(src: string): string {
+  if (!isTransformable(src)) return src;
+  return `/cdn-cgi/image/width=1200,height=630,fit=cover,format=jpeg/${src}`;
 }
 
 /**
  * Derive intrinsic dimensions and a 640w/1x srcSet for a known local image.
- * Returns an empty object for remote or unlisted sources so callers can spread
- * the result onto an <img> without special-casing.
+ * Remote images on the Nonise zone get Cloudflare transform variants instead.
+ * Returns an empty object for unlisted sources outside the zone.
  */
 export function responsiveImage(src: string): ResponsiveImageAttrs {
   const meta = IMAGE_META[src];
-  if (!meta) return {};
-
-  const attrs: ResponsiveImageAttrs = { width: meta.width, height: meta.height };
-  if (meta.has640) {
-    const small = src.replace(/\.webp$/i, '-640.webp');
-    attrs.srcSet = `${small} 640w, ${src} ${meta.width}w`;
+  if (meta) {
+    const attrs: ResponsiveImageAttrs = { width: meta.width, height: meta.height };
+    if (meta.has640) {
+      const small = src.replace(/\.webp$/i, '-640.webp');
+      attrs.srcSet = `${small} 640w, ${src} ${meta.width}w`;
+    }
+    return attrs;
   }
-  return attrs;
+
+  if (!isTransformable(src)) return {};
+  const widths = [400, 640, 960, 1200];
+  return {
+    src: cdnImage(src, 960),
+    srcSet: widths.map((width) => `${cdnImage(src, width)} ${width}w`).join(', '),
+  };
 }

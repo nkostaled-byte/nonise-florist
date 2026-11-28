@@ -2,13 +2,17 @@ import { BRAND_STORY, BUSINESS_INFO, PRODUCTS } from '../data/noniseData';
 import { LandingPageConfig, landingBySlug } from '../data/landingPages';
 import { Product } from '../types';
 import { RouteState, SITE_URL, canonicalUrl, pathFor, productBySlug } from './routes';
+import { cdnOgImage } from './imageManifest';
 
 const OG_IMAGE = `${SITE_URL}/assets/nonise/seo/og-image.jpg`;
 
-// Social scrapers handle JPEG more reliably than WebP, so every product has a
-// pre-rendered 1200x630 JPEG named after its slug.
-function productOgImage(slug: string): string {
-  return `${SITE_URL}/assets/nonise/seo/og-${slug}.jpg`;
+// Social scrapers handle JPEG more reliably than WebP. R2 product photos get a
+// 1200x630 Cloudflare transform; local photos use the pre-rendered JPEG.
+function productOgImage(product: Product): string {
+  const transformed = cdnOgImage(product.images[0] || '');
+  if (transformed.startsWith('/')) return `${SITE_URL}${transformed}`;
+  if (/^https?:\/\//i.test(transformed)) return transformed;
+  return `${SITE_URL}/assets/nonise/seo/og-${product.slug}.jpg`;
 }
 
 export interface SeoMeta {
@@ -266,7 +270,7 @@ export function seoFor(route: RouteState): SeoMeta {
         description,
         canonical,
         robots,
-        image: productOgImage(product.slug),
+        image: productOgImage(product),
         imageAlt: product.altText || product.shortDescription,
         type: 'product',
         jsonLd: [
@@ -281,6 +285,19 @@ export function seoFor(route: RouteState): SeoMeta {
         ],
       };
     }
+  }
+
+  if (route.view === 'track-order') {
+    return {
+      title: 'Track your order | Nonise Florist',
+      description:
+        'Enter your order reference and the email used at checkout to see the latest status of your Nonise Florist order.',
+      canonical,
+      robots: 'noindex, follow',
+      image: OG_IMAGE,
+      type: 'website',
+      jsonLd: base,
+    };
   }
 
   if (route.view === 'shop') {

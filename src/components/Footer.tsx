@@ -132,6 +132,18 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate, onNavigateRoute }) =
                     Contact &amp; Enquiries
                   </a>
                 </li>
+                <li>
+                  <a
+                    href="/track-order"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      onNavigate('track-order');
+                    }}
+                    className="footer-link hover:text-white cursor-pointer"
+                  >
+                    Track Your Order
+                  </a>
+                </li>
               </ul>
 
               <h3 className="eyebrow text-[#C5A059] pt-2">Popular Services</h3>

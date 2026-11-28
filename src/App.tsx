@@ -20,6 +20,7 @@ import { GalleryPage } from './pages/GalleryPage';
 import { AboutPage } from './pages/AboutPage';
 import { ContactPage } from './pages/ContactPage';
 import { CheckoutPage } from './pages/CheckoutPage';
+import { TrackOrderPage } from './pages/TrackOrderPage';
 import { LandingPage } from './pages/LandingPage';
 
 const CART_STORAGE_KEY = 'nonise_florist_bag_v1';
@@ -349,6 +350,8 @@ export default function App({ initialRoute: providedRoute }: AppProps = {}) {
           {currentView === 'contact' && (
             <ContactPage key={inquiryTopic ?? 'general'} initialTopic={inquiryTopic} />
           )}
+
+          {currentView === 'track-order' && <TrackOrderPage />}
 
           {currentView === 'checkout' && (
             <CheckoutPage

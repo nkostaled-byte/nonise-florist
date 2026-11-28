@@ -87,6 +87,7 @@ export function parseRoute(pathname: string, search = ''): RouteState {
   if (path === '/about' || path === '/about-us') return { view: 'about' };
   if (path === '/contact' || path === '/contact-us') return { view: 'contact' };
   if (path === '/checkout' || path === '/cart') return { view: 'checkout' };
+  if (path === '/track-order' || path === '/order-status') return { view: 'track-order' };
   if (path === '/my-account') return { view: 'shop', specialty: 'all' };
 
   return { view: 'home' };
@@ -120,6 +121,8 @@ export function pathFor(route: RouteState): string {
       return '/contact';
     case 'checkout':
       return '/checkout';
+    case 'track-order':
+      return '/track-order';
     case 'landing':
       return LANDING_PAGES[route.landingSlug ?? '']?.path ?? '/shop';
     default:
@@ -156,4 +159,5 @@ export const INDEXABLE_ROUTES: RouteState[] = [
 export const PRERENDER_ROUTES: RouteState[] = [
   ...INDEXABLE_ROUTES,
   { view: 'checkout' },
+  { view: 'track-order' },
 ];
